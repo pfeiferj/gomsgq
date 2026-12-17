@@ -3,6 +3,7 @@ package gomsgq
 import (
 	"errors"
 	"os"
+	"strings"
 	"unsafe"
 
 	"github.com/edsrzf/mmap-go"
@@ -12,7 +13,6 @@ var OPENPILOT_PREFIX = os.Getenv("OPENPILOT_PREFIX")
 var USE_MSGQ_PREFIX = os.Getenv("USE_MSGQ_PREFIX")
 const PATH_PREFIX = "/dev/shm/"
 const ALT_PATH_PREFIX = "/tmp/"
-const MSGQ_PREFIXED_TEST_NAME = "msgq_logMessage"
 const MSGQ_PREFIX = "msgq_"
 const DEFAULT_MAX_READERS = 15
 
@@ -51,14 +51,20 @@ func pathPrefix() string {
 }
 
 func IsPrefixedMsgq() bool {
-	hasMsgqPrefix := USE_MSGQ_PREFIX == "true"
+	if USE_MSGQ_PREFIX != "" {
+		return USE_MSGQ_PREFIX == "true"
+	}
 
-	if USE_MSGQ_PREFIX == "" {
-		if _, err := os.Stat(pathPrefix() + MSGQ_PREFIXED_TEST_NAME); err == nil {
-			hasMsgqPrefix = true
+	entries, err := os.ReadDir(pathPrefix())
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), MSGQ_PREFIX) && entry.Type().IsRegular() {
+			return true
 		}
 	}
-	return hasMsgqPrefix
+	return false
 }
 
 func align(length int64) int64 {
